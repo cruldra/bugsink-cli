@@ -33,3 +33,15 @@ func (c *Client) GetIssue(id string) (*Issue, error) {
 	}
 	return &result, nil
 }
+
+func (c *Client) DeleteIssue(id string) error {
+	return c.do("DELETE", issuesPath+id+"/", nil, nil, nil)
+}
+
+func (c *Client) ResolveIssue(id string) (*Issue, error) {
+	var result Issue
+	if err := c.do("POST", issuesPath+id+"/resolve/", nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}

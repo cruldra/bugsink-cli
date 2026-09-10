@@ -36,6 +36,20 @@ func NewClient(baseURL, token string) (*Client, error) {
 }
 
 func (c *Client) do(method, path string, query url.Values, body any, result any) error {
+	respData, err := c.doRaw(method, path, query, body)
+	if err != nil {
+		return err
+	}
+	if result != nil {
+		if err := json.Unmarshal(respData, result); err != nil {
+			return fmt.Errorf("unmarshal response: %w", err)
+		}
+	}
+	return nil
+}
+
+// doRaw 发送请求并返回原始响应体，供非 JSON 端点（如 Markdown 文本）使用。
+func (c *Client) doRaw(method, path string, query url.Values, body any) ([]byte, error) {
 	u := c.BaseURL.JoinPath(path)
 	if query != nil {
 		u.RawQuery = query.Encode()
@@ -45,14 +59,14 @@ func (c *Client) do(method, path string, query url.Values, body any, result any)
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return fmt.Errorf("marshal body: %w", err)
+			return nil, fmt.Errorf("marshal body: %w", err)
 		}
 		bodyReader = bytes.NewReader(data)
 	}
 
 	req, err := http.NewRequest(method, u.String(), bodyReader)
 	if err != nil {
-		return fmt.Errorf("create request: %w", err)
+		return nil, fmt.Errorf("create request: %w", err)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+c.Token)
@@ -62,23 +76,18 @@ func (c *Client) do(method, path string, query url.Values, body any, result any)
 
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("do request: %w", err)
+		return nil, fmt.Errorf("do request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respData, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("read response: %w", err)
+		return nil, fmt.Errorf("read response: %w", err)
 	}
 
 	if resp.StatusCode >= 400 {
-		return fmt.Errorf("API error %d: %s", resp.StatusCode, string(respData))
+		return nil, fmt.Errorf("API error %d: %s", resp.StatusCode, string(respData))
 	}
 
-	if result != nil {
-		if err := json.Unmarshal(respData, result); err != nil {
-			return fmt.Errorf("unmarshal response: %w", err)
-		}
-	}
-	return nil
+	return respData, nil
 }

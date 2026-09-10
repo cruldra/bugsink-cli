@@ -29,9 +29,9 @@ func (c *Client) GetEvent(id string) (*EventDetail, error) {
 }
 
 func (c *Client) GetEventStacktrace(id string) (string, error) {
-	var result string
-	if err := c.do("GET", eventsPath+id+"/stacktrace/", nil, nil, &result); err != nil {
+	data, err := c.doRaw("GET", eventsPath+id+"/stacktrace/", nil, nil)
+	if err != nil {
 		return "", err
 	}
-	return result, nil
+	return string(data), nil
 }
